@@ -1,0 +1,326 @@
+openapi: 3.0.3
+info:
+  title: Fitness App API (Lab 8, Variant 16)
+  description: |
+    API фитнес-приложения: планы и факты тренировок.
+    Пользователь может начать тренировку (Session), добавлять подходы (Set)
+    к упражнениям (Exercise), завершать тренировки и получать статистику за неделю.
+  version: 1.0.0
+servers:
+  - url: https://api.fitness-app.example/v1
+    description: Production (заглушка)
+  - url: http://127.0.0.1:4010
+    description: Mock-сервер (Prism)
+
+tags:
+  - name: exercises
+    description: Справочник упражнений
+  - name: sessions
+    description: Тренировки (сессии) и подходы
+
+paths:
+  /exercises:
+    get:
+      tags: [exercises]
+      operationId: listExercises
+      summary: Список доступных упражнений
+      parameters:
+        - name: muscle_group
+          in: query
+          required: false
+          description: Фильтр по целевой группе мышц
+          schema:
+            $ref: '#/components/schemas/MuscleGroup'
+      responses:
+        '200':
+          description: Список упражнений
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Exercise'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /sessions:
+    post:
+      tags: [sessions]
+      operationId: startSession
+      summary: Начать новую тренировку (создать сессию)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  description: Произвольная заметка к тренировке
+                  example: "День ног"
+      responses:
+        '201':
+          description: Сессия создана, тренировка активна
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Уже есть активная (незавершённая) тренировка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /sessions/{id}/sets:
+    post:
+      tags: [sessions]
+      operationId: addSet
+      summary: Добавить подход (вес, повторения) к упражнению в рамках сессии
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetInput'
+      responses:
+        '201':
+          description: Подход добавлен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Set'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Сессия уже завершена — подходы добавлять нельзя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /sessions/{id}/finish:
+    patch:
+      tags: [sessions]
+      operationId: finishSession
+      summary: Завершить тренировку
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Сессия завершена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Сессия уже завершена ранее
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /sessions/stats:
+    get:
+      tags: [sessions]
+      operationId: getWeeklyStats
+      summary: Статистика за последние 7 дней
+      responses:
+        '200':
+          description: Агрегированная статистика недели
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyStats'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Заглушка авторизации для лабораторной работы.
+
+  parameters:
+    SessionId:
+      name: id
+      in: path
+      required: true
+      description: UUID сессии (тренировки)
+      schema:
+        type: string
+        format: uuid
+      example: 0f8fad5b-d9cb-469f-a165-70867728950e
+
+  schemas:
+    MuscleGroup:
+      type: string
+      enum: [chest, back, legs, shoulders, arms, core, full_body]
+      description: Целевая группа мышц
+
+    Exercise:
+      type: object
+      required: [id, name, muscle_group]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        name:
+          type: string
+          example: Жим штанги лёжа
+        muscle_group:
+          $ref: '#/components/schemas/MuscleGroup'
+        equipment:
+          type: string
+          nullable: true
+          example: штанга
+
+    SetInput:
+      type: object
+      required: [exercise_id, weight_kg, reps]
+      properties:
+        exercise_id:
+          type: string
+          format: uuid
+          example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        weight_kg:
+          type: number
+          minimum: 0
+          example: 60.5
+        reps:
+          type: integer
+          minimum: 1
+          example: 10
+
+    Set:
+      type: object
+      required: [id, exercise_id, weight_kg, reps, performed_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 9c5p3a1d-1d3a-4a5b-9c8d-2e1f0a9b8c7d
+        exercise_id:
+          type: string
+          format: uuid
+          example: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        weight_kg:
+          type: number
+          example: 60.5
+        reps:
+          type: integer
+          example: 10
+        performed_at:
+          type: string
+          format: date-time
+          example: '2026-12-02T18:31:05Z'
+
+    Session:
+      type: object
+      required: [id, status, started_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 0f8fad5b-d9cb-469f-a165-70867728950e
+        status:
+          type: string
+          enum: [active, finished, abandoned]
+        started_at:
+          type: string
+          format: date-time
+          example: '2026-12-02T18:00:00Z'
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2026-12-02T19:10:00Z'
+        note:
+          type: string
+          nullable: true
+          example: День ног
+        sets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Set'
+
+    WeeklyStats:
+      type: object
+      required: [sessions_count, total_duration_minutes, total_sets, total_volume_kg]
+      properties:
+        sessions_count:
+          type: integer
+          description: Количество завершённых тренировок за 7 дней
+          example: 4
+        total_duration_minutes:
+          type: integer
+          description: Суммарная длительность тренировок в минутах
+          example: 245
+        total_sets:
+          type: integer
+          description: Общее число выполненных подходов
+          example: 52
+        total_volume_kg:
+          type: number
+          description: Суммарный тоннаж (вес × повторения) за неделю
+          example: 18400.5
+        period_start:
+          type: string
+          format: date-time
+          example: '2025-11-25T00:00:00Z'
+        period_end:
+          type: string
+          format: date-time
+          example: '2026-12-02T00:00:00Z'
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: SESSION_ALREADY_FINISHED
+        message:
+          type: string
+          example: Session is already finished and cannot be modified.
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос (ошибка валидации тела или параметров)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Требуется авторизация (Bearer-токен отсутствует или невалиден)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Ресурс не найден (например, сессия с указанным id отсутствует)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+security:
+  - bearerAuth: []
