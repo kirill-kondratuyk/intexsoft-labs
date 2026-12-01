@@ -1,0 +1,104 @@
+name: CI/CD — FIO Normalizer (Lab 6, Variant 16)
+
+on:
+  push:
+    branches:
+      - lab-06-cicd
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Run unit & integration tests (mvn clean test)
+        run: mvn -B clean test
+
+      - name: Upload test reports (artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: target/surefire-reports/
+          retention-days: 7
+
+  deploy:
+    name: Deploy API Documentation
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Generate HTML documentation page
+        run: |
+          mkdir -p docs-site
+          cat > docs-site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="ru">
+          <head>
+            <meta charset="UTF-8">
+            <title>FIO Normalizer API — Docs</title>
+            <style>
+              body { font-family: sans-serif; max-width: 800px; margin: 2rem auto; }
+              code { background: #f2f2f2; padding: 2px 6px; border-radius: 4px; }
+              table { border-collapse: collapse; width: 100%; }
+              td, th { border: 1px solid #ccc; padding: 8px; text-align: left; }
+            </style>
+          </head>
+          <body>
+            <h1>Задача 16: Нормализатор ФИО</h1>
+            <h2>Эндпоинт</h2>
+            <p><code>POST /api/v1/names/normalize</code></p>
+            <h3>Пример запроса</h3>
+            <pre>{ "fullName": "  иванов    иван ИВАНОВИЧ  " }</pre>
+            <h3>Правила нормализации</h3>
+            <ol>
+              <li>Удаляются ведущие и замыкающие пробелы, последовательности пробелов сворачиваются в один.</li>
+              <li>Строка должна содержать ровно три слова: Фамилия Имя Отчество. Иначе — HTTP 400.</li>
+              <li>Капитализация: первая буква каждого слова заглавная, остальные — строчные.</li>
+            </ol>
+            <h3>Коды ответов</h3>
+            <table>
+              <tr><th>HTTP</th><th>Случай</th></tr>
+              <tr><td>200</td><td>Успешная нормализация</td></tr>
+              <tr><td>400</td><td>Неверное число слов / пустое поле / битый JSON</td></tr>
+            </table>
+          </body>
+          </html>
+          EOF
+
+      - name: Upload documentation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fio-api-docs
+          path: docs-site/
+          retention-days: 30
+
+      - name: Deploy simulation log
+        run: echo "Documentation 'fio-api-docs' generated and uploaded — deploy to GitHub Pages simulated."
+
+  deploy-preview:
+    name: Deploy (simulated for lab branch)
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/lab-06-cicd'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip message
+        run: |
+          echo "Branch is 'lab-06-cicd' — real deploy is skipped by design."
+          echo "Full deploy (documentation artifact) runs only on push/merge to 'main'."

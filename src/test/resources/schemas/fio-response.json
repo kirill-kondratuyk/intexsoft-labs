@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "FioNormalizeResponse",
+  "description": "Схема успешного ответа эндпоинта POST /api/v1/names/normalize",
+  "type": "object",
+  "required": ["original", "normalized", "lastName", "firstName", "patronymic", "wordCount"],
+  "additionalProperties": false,
+  "properties": {
+    "original": {
+      "type": "string",
+      "description": "Исходная строка ФИО без изменений"
+    },
+    "normalized": {
+      "type": "string",
+      "description": "Нормализованное ФИО: Фамилия Имя Отчество",
+      "pattern": "^\\S+ \\S+ \\S+$"
+    },
+    "lastName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Фамилия"
+    },
+    "firstName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Имя"
+    },
+    "patronymic": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Отчество"
+    },
+    "wordCount": {
+      "type": "integer",
+      "const": 3,
+      "description": "Всегда 3 при успешной нормализации"
+    }
+  }
+}
