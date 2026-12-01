@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: phonebook-db
+    environment:
+      POSTGRES_DB: phonebook
+      POSTGRES_USER: phonebook
+      POSTGRES_PASSWORD: phonebook
+    volumes:
+      - phonebook-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phonebook -d phonebook"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - phonebook-net
+
+  app:
+    build: .
+    container_name: phonebook-app
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/phonebook
+      DB_USER: phonebook
+      DB_PASSWORD: phonebook
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - phonebook-net
+
+volumes:
+  phonebook-data:
+
+networks:
+  phonebook-net:
+    driver: bridge
