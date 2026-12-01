@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fitness}
+      POSTGRES_USER: ${POSTGRES_USER:-fitness}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fitness}
+    volumes:
+      - fitness_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fitness}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - fitness_network
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-fitness}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-fitness}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-fitness}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - fitness_network
+
+volumes:
+  fitness_data:
+
+networks:
+  fitness_network:
+    driver: bridge
